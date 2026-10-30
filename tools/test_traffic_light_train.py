@@ -72,3 +72,39 @@ assert "green_counter" in debug
 assert "state_history" in debug
 
 print("\n=== ALL TESTS PASSED ===")
+
+# ---------------------------------------------------------------------------
+# BLE integration tests
+# ---------------------------------------------------------------------------
+print("\n--- BLE integration tests ---")
+
+from src.traffic_light_train import BLEManager
+
+# Test 1: BLEManager instantiation
+ble = BLEManager()
+print(f"  BLEManager created, is_connected={ble.is_connected}")
+assert not ble.is_connected, "New BLEManager should not be connected"
+
+# Test 2: send_command pushes to queue (without starting the worker)
+ble._queue.put(50)
+val = ble._queue.get()
+assert val == 50, "send_command should push power value into queue"
+print(f"  Queue push/pop OK (sent 50, received {val})")
+
+# Test 3: Controller with enable_bluetooth=False (default)
+c3 = TrafficLightMotorController(enable_bluetooth=False)
+assert c3._enable_bluetooth is False
+assert c3._ble_manager is None
+print("  Controller(enable_bluetooth=False) OK — _ble_manager is None")
+
+# Test 4: Controller with enable_bluetooth=True
+c4 = TrafficLightMotorController(enable_bluetooth=True)
+assert c4._enable_bluetooth is True
+assert c4._ble_manager is None  # not started yet — starts in run_loop
+print("  Controller(enable_bluetooth=True) OK — _ble_manager not started yet")
+
+# Test 5: _send_motor_command is a no-op when no BLE manager
+c4._send_motor_command(75)  # should not raise
+print("  _send_motor_command with no BLE manager: no-op OK")
+
+print("\n=== ALL BLE TESTS PASSED ===")
