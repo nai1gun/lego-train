@@ -1,0 +1,64 @@
+"""Tests the glow detector on small drawn pictures: a coloured dot on a dark frame."""
+import cv2
+import numpy as np
+
+from detectors.glow import GlowTrafficLightDetector
+
+# colours are (blue, green, red) because OpenCV pictures are BGR
+GREEN_LAMP = (60, 255, 0)
+RED_LAMP = (0, 0, 255)
+YELLOW_LAMP = (0, 200, 255)
+CYAN_HUB_LED = (255, 220, 0)
+DARK_ROOM = (25, 30, 35)
+
+
+def picture(*dots):
+    """A dark 640x480 frame with (colour, x, y, radius) dots drawn on it."""
+    frame = np.full((480, 640, 3), DARK_ROOM, dtype=np.uint8)
+    for colour, x, y, radius in dots:
+        cv2.circle(frame, (x, y), radius, colour, -1)
+    return frame
+
+
+def phase_of(frame):
+    return GlowTrafficLightDetector().detect(frame).phase
+
+
+def test_dark_room_is_off():
+    assert phase_of(picture()) == "off"
+
+
+def test_green_dot_is_green():
+    assert phase_of(picture((GREEN_LAMP, 400, 300, 4))) == "green"
+
+
+def test_red_dot_is_red():
+    assert phase_of(picture((RED_LAMP, 400, 300, 4))) == "red"
+
+
+def test_yellow_dot_is_yellow():
+    assert phase_of(picture((YELLOW_LAMP, 400, 300, 4))) == "yellow"
+
+
+def test_red_wins_over_green():
+    assert phase_of(picture((GREEN_LAMP, 100, 100, 6), (RED_LAMP, 400, 300, 4))) == "red"
+
+
+def test_single_bright_pixel_is_ignored():
+    frame = picture()
+    frame[200, 200] = GREEN_LAMP
+    assert phase_of(frame) == "off"
+
+
+def test_cyan_hub_led_is_not_green():
+    assert phase_of(picture((CYAN_HUB_LED, 400, 300, 6))) == "off"
+
+
+def test_white_lamp_is_not_a_signal():
+    assert phase_of(picture(((255, 255, 255), 300, 100, 30))) == "off"
+
+
+def test_box_is_where_the_dot_is():
+    result = GlowTrafficLightDetector().detect(picture((GREEN_LAMP, 400, 300, 5)))
+    x, y, w, h = result.bbox
+    assert x <= 400 <= x + w and y <= 300 <= y + h

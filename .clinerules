@@ -1,56 +1,81 @@
 # Project Overview: Autonomous LEGO Train
-Developing an autonomous LEGO model train using Raspberry Pi, OpenCV camera vision, and Bluetooth controls.
+A LEGO train drives by itself: a Raspberry Pi on the train watches a toy traffic
+light with its camera and controls the LEGO motor over Bluetooth.
+Goal: start on green, stop on red.
 Target Developer: Pair-programming with 11-year-old Lev.
 
-## Local Environment & Constraints
-- Model: Local Qwen3-Coder 30B via Ollama
-- Context Window Limit: 8,192 tokens. Keep code clean, modular, and concise.
-- Teaching Mode: Include clear comments and explain code step-by-step so Lev can follow the logic easily.
+## Local Environment
+- Model: local Qwen3-Coder 30B via Ollama, used through Cline
+- Context window in Cline: 131,072 tokens
+- Teaching Mode: include clear comments and explain code step by step so Lev can follow.
 
-## System Hardware & Software Stack
-- Brain: Raspberry Pi (connected via SSH / Local Network)
-- Hardware: LEGO Train Motor, Camera Module, Bluetooth / Motor Controller
-- Software: Python 3, OpenCV (`cv2`), Bleak for Bluetooth
-- Operating OS: Linux (Pi), Windows 11 (Development Host PC)
+## Hardware (checked on 2026-11-15)
+- Raspberry Pi 4 Model B, Debian 13 (trixie), Python 3.13, hostname `levpi`, user `lev`
+- Camera: Pi Camera Module 3 (IMX708), used through Picamera2 0.3.36
+- Motor: LEGO Powered Up hub + train motor, controlled over Bluetooth Low Energy
+- Traffic light: Brio toy light. It is dark until its button is pressed. Then it
+  runs ONE of two sequences and goes dark again:
+  - green 3 s -> yellow 1 s -> red 10 s -> dark
+  - red 3 s -> red+yellow 1 s -> green 10 s -> dark
+- Development PC: Windows 11
+
+## Facts that were measured, do not "fix" them
+- On the Pi always use the project's Python: `.venv/bin/python`. The system
+  `python3` has no `bleak`, so Bluetooth code fails there.
+- The Pi folder `~/lego-train` is NOT a git checkout. Copy files to it from the PC:
+  `scp -r src tests scripts lev@levpi:~/lego-train/`
+- `cv2.VideoCapture` cannot read the Pi camera. Use Picamera2 (see `src/camera.py`).
+- Picamera2 format `"RGB888"` already delivers B, G, R byte order, which is what
+  OpenCV wants. Never add `cv2.cvtColor(frame, cv2.COLOR_RGB2BGR)` to Pi frames.
+- The train uses the glow detector (`src/detectors/glow.py`) with a FIXED short
+  camera exposure (`src/camera.py`). Do not switch auto exposure or auto white
+  balance back on: the detector depends on the room looking dark.
+- The LEGO hub is found by its BLE service UUID and driven with GATT writes
+  through `bleak` (see `src/ble_link.py`). There is no RFCOMM and no device name
+  to search for.
+- A `bleak` connection only works inside the asyncio event loop that created it.
+  `src/ble_link.py` keeps one loop in one thread for the whole run. Do not call
+  `asyncio.run()` for single Bluetooth commands.
+
+## How to check your work
+- Unit tests on the PC: `.venv\Scripts\python -m pytest tests -q`
+- Whole program on the PC, no train needed:
+  `.venv\Scripts\python src/traffic_light_train.py --replay tests/clips/evening_run`
+  It must print three state changes: MOVING at about 3.1 s, STOPPED at about
+  5.8 s, MOVING at about 23.3 s.
+- Every run writes `logs/run_<date>/frames.csv`. Read it with
+  `python scripts/run_report.py logs/run_<date>`. When something goes wrong,
+  look at that report and the saved frames before changing code.
+- Never say "it should work now". Run the command and show its output.
 
 ## Code Standards
 - Keep functions short and single-purpose.
-- Prefer explicit variable names (e.g., `frame_width` instead of `fw`).
-- Always highlight safety, hardware bounds, and error handling for motor control.
+- Prefer explicit variable names (`frame_width`, not `fw`).
+- `print()` text must be plain ASCII. Write `->`, not an arrow character:
+  arrows crash the script on Windows when the output is captured.
+- Use `pathlib.Path` for file paths. Prefer Python scripts over .ps1/.bat/.sh.
+- Scripts must run on Windows (PC) and Linux (Pi).
 
-## Virtual Environment Usage
-- This project uses a Python virtual environment located at `.venv`
-- All Python dependencies must be installed within this virtual environment
-- To activate the virtual environment:
-  - Windows: `.venv\Scripts\activate`
-  - Linux/Mac: `source .venv/bin/activate`
-- If the `.venv` directory doesn't exist, it should be created using `python -m venv .venv`
-- The `.venv` directory should not be committed to version control
+## Motor safety
+- The motor must be stopped before the Bluetooth connection is closed
+  (`BLELink.close()` does this). Keep that order.
+- The program stops the motor on Ctrl+C, on `kill`, and when the terminal
+  closes. `kill -9` cannot be caught. Keep a hand near the train.
+- Start motor runs from a normal SSH login (`ssh lev@levpi`, then type the
+  command), not as `ssh lev@levpi "command"`.
 
-## SSH Connection Details
-- Hostname: levpi
-- Username: lev (not pi)
+## Virtual Environment
+- PC: `.venv` in the project folder. Activate with `.venv\Scripts\activate`.
+- Pi: `~/lego-train/.venv`, created with `--system-site-packages` so it sees
+  `picamera2`. Do not recreate it as a plain venv.
+- `.venv` is not committed.
 
-## Bluetooth Connection
-- Use Bleak librariy for Bluetooth communication with LEGO motors
-- LEGO devices typically appear as "LEGO" or "Train" in device names
-- Connect to RFCOMM port 1 for basic communication
-
-## Data Pipeline Structure
-- `tools/data_collection/` — Scripts for camera data capture on the Pi
-- `tools/labeling/` — Label Studio setup, configs, and task generation
-- `tools/hf_upload/` — HuggingFace dataset upload/download utilities
-- `data/captured/raw/` — Raw video runs from the Pi
-- `data/curated/` — Curated/filtered runs ready for labeling
-- `data/labeled/` — Labeled datasets (ready for HF upload)
-
-## Important Data History & Lessons Learned
-- **CRITICAL**: Annotation data lives inside `data/labeled/<dataset-name>/<run-name>/frames/` as extensionless files named by Label Studio task number (e.g. `1`, `2`, `3`). Each file is a JSON object with an `"id"` field matching its filename. **Never skip, ignore, or treat these extensionless files inside `frames/` as empty directories** — they contain the human-annotated ground truth used for benchmarking, training, and evaluation. Always verify annotation files exist before running benchmarks or training scripts.
-
-## Cross-Platform Development
-- **Prefer Python scripts (`.py`)** over platform-specific shell scripts (`.ps1`, `.bat`, `.sh`) wherever feasible.
-- **Use `pathlib.Path`** for all file paths — never string concatenation with `/` or `\`.
-- **Use ANSI escape codes** for colored terminal output instead of platform-specific libraries.
-- **Avoid OS-specific CLI tools** — prefer Python standard library or cross-platform packages.
-- **Handle platform differences explicitly** — test logic on both Windows and Unix-like systems.
-- This project's dev host is Windows 11, but scripts must also work on macOS and Linux.
+## Data Pipeline (older work, not needed for the train to react to the light)
+- `tools/data_collection/` — camera recording on the Pi
+- `tools/labeling/` — Label Studio setup and task generation
+- `tools/hf_upload/` — HuggingFace dataset upload/download
+- `data/labeled/<dataset>/<run>/frames/` holds extensionless JSON annotation
+  files named by task number (`1`, `2`, ...). They are ground truth. Never
+  treat them as empty or delete them.
+- `src/detect_traffic_light.py` and `src/detectors/heuristics.py` are the older
+  stripe-based detector. It is kept for the benchmark, but the train does not use it.
