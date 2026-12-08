@@ -150,6 +150,12 @@ Done when: the first command prints the same three lines as on the PC. The
 second prints `[camera] exposure 7993 us, gain 2.00`, then `STOPPED -> MOVING`
 and `MOVING -> STOPPED` matching the light, and about 30 frames/s at the end.
 
+Result (2026-12-08, done): both commands passed, live runs at 29.7 to 29.9
+frames/s. With the camera standing still in a dim room, the detector sees the
+light up to about 1.5 m. Near that distance it can misread for a moment (a
+yellow then green less than a second apart). Check the distance again in
+daylight during Task 3.
+
 ### Task 3: daylight check (people)
 
 Tonight's test was in a dim room. Repeat Task 2's last command on a bright
