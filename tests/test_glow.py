@@ -1,4 +1,6 @@
 """Tests the glow detector on small drawn pictures: a coloured dot on a dark frame."""
+import pathlib
+
 import cv2
 import numpy as np
 
@@ -62,3 +64,29 @@ def test_box_is_where_the_dot_is():
     result = GlowTrafficLightDetector().detect(picture((GREEN_LAMP, 400, 300, 5)))
     x, y, w, h = result.bbox
     assert x <= 400 <= x + w and y <= 300 <= y + h
+
+
+def test_big_lit_wall_is_ignored():
+    # a flat warm patch at the top, like a wall lit by a room lamp
+    frame = picture()
+    cv2.rectangle(frame, (60, 0), (220, 36), YELLOW_LAMP, -1)
+    assert phase_of(frame) == "off"
+
+
+def test_lamp_still_seen_next_to_big_lit_wall():
+    frame = picture((GREEN_LAMP, 400, 300, 5))
+    cv2.rectangle(frame, (60, 0), (220, 36), YELLOW_LAMP, -1)
+    assert phase_of(frame) == "green"
+
+
+STILL_FRAMES = pathlib.Path(__file__).resolve().parent / "clips" / "still_frames"
+
+
+def test_real_frame_wall_lit_by_room_lamp_is_off():
+    # 2026-12-14: the train turned away from the light; this wall made it stop
+    assert phase_of(cv2.imread(str(STILL_FRAMES / "wall_lit_by_room_lamp.jpg"))) == "off"
+
+
+def test_real_frame_close_red_lamp_is_red():
+    # the biggest real lamp spot seen so far (699 px)
+    assert phase_of(cv2.imread(str(STILL_FRAMES / "red_lamp_close.jpg"))) == "red"

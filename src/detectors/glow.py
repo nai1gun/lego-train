@@ -20,6 +20,10 @@ from .base import BaseTrafficLightDetector, DetectionResult
 MIN_SATURATION = 120    # 0-255: how strongly coloured a pixel must be
 MIN_BRIGHTNESS = 120    # 0-255: how bright a pixel must be
 MIN_BLOB_PIXELS = 5     # a spot smaller than this is ignored (too far away, or noise)
+# A lamp is a small light; a lit wall is a big area. A spot bigger than this
+# is ignored. Measured 2026-12-14: lit lamps up to 699 px (red, closest seen),
+# a wall lit by a warm room lamp 1584..3255 px at the same brightness.
+MAX_BLOB_PIXELS = 1500
 # A lit lamp has a very bright centre; a sunlit surface does not. A spot whose
 # brightest pixel is below this is ignored. Measured 2026-12-14: lit lamps
 # 201..255 (green at ~1 m is the lowest), sunlit orange wood 129..146.
@@ -40,8 +44,8 @@ REGION = (0.0, 0.0, 1.0, 1.0)
 def largest_blob(mask: np.ndarray, brightness: np.ndarray = None):
     """Return (pixel_count, (x, y, w, h)) of the biggest connected spot in a mask.
 
-    If brightness is given, spots whose brightest pixel is below
-    MIN_PEAK_BRIGHTNESS are skipped.
+    Spots bigger than MAX_BLOB_PIXELS are skipped. If brightness is given,
+    spots whose brightest pixel is below MIN_PEAK_BRIGHTNESS are skipped too.
     """
     mask = mask.astype(bool)
     count, labels, stats, _centres = cv2.connectedComponentsWithStats(
@@ -51,6 +55,7 @@ def largest_blob(mask: np.ndarray, brightness: np.ndarray = None):
         return 0, None
     areas = stats[:, cv2.CC_STAT_AREA].copy()
     areas[0] = 0
+    areas[areas > MAX_BLOB_PIXELS] = 0
     if brightness is not None:
         peaks = np.zeros(count, dtype=np.uint8)
         np.maximum.at(peaks, labels[mask], brightness[mask])
