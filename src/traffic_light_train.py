@@ -21,8 +21,8 @@ from camera import open_camera
 from detectors.glow import GlowTrafficLightDetector
 from train_state import TrainStateMachine, power_for
 
-START_POWER = 35        # gentle power for the first second (measure yours!)
-CRUISE_POWER = 45       # steady power afterwards
+START_POWER = 40        # gentle power for the first second (measure yours!)
+CRUISE_POWER = 60       # steady power afterwards
 SAVE_EVERY_N_FRAMES = 10
 
 

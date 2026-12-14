@@ -169,15 +169,36 @@ async def main():
             print("  forward - move forward")
             print("  backward - move backward")
             print("  stop - stop")
+            print("  power <number> - set motor power (-100 to 100)")
             print("  quit - exit")
             
             while True:
-                command = input("Enter command: ").strip().lower()
+                raw = input("Enter command: ").strip()
+                parts = raw.lower().split()
+                command = parts[0] if parts else ""
                 
                 if command == "quit":
                     break
                 elif command in ["forward", "backward", "stop"]:
                     await send_command(command)
+                elif command == "power":
+                    if len(parts) != 2:
+                        print("Usage: power <number>")
+                    else:
+                        try:
+                            power_value = int(parts[1])
+                        except ValueError:
+                            print("Power must be an integer.")
+                            continue
+                        power_value = max(-100, min(100, power_value))
+                        if motor_port is None:
+                            print("Motor port unknown. Motor not detected on the hub.")
+                        elif not (client and client.is_connected):
+                            print("No connection to device")
+                        else:
+                            data = build_motor_power_command(motor_port, power_value)
+                            await client.write_gatt_char(LEGO_CHARACTERISTIC_UUID, data)
+                            print(f"Command sent: power {power_value}")
                 else:
                     print("Unknown command. Try again.")
                     
