@@ -238,6 +238,17 @@ picture: as bright as a real lamp (peak 196-202) but 1,584-3,255 px and flat,
 while real lamps were at most 699 px. `glow.py` now ignores spots bigger than
 `MAX_BLOB_PIXELS = 1500`. Repeat that step.
 
+Repeated (`logs/run_20261214_162817`): two laps, every start on green and
+every stop on red, no wrong stop. But the report showed 12 short yellow blips
+(1-3 frames; a stop needs about 5). Two causes: the same wall sliding in at
+the picture's edge, under 1,500 px for 1-2 frames; and the green lamp's own
+rim turning yellowish (hue 35) next to the green spot. Real red and yellow
+lamps always peak at 255 (197 frames, four runs), the wall at most 202. So
+`glow.py` now needs `MIN_PEAK_BRIGHTNESS_WARM = 240` for red and yellow, and
+ignores a warm spot within `GREEN_RIM_PIXELS = 3` of the green spot. Only
+every 10th frame was saved, so run the next drive with `--save-all` and check
+the report shows no yellow blips.
+
 ### Task 6: tidy up (optional)
 
 Prompt:

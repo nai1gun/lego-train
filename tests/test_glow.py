@@ -90,3 +90,28 @@ def test_real_frame_wall_lit_by_room_lamp_is_off():
 def test_real_frame_close_red_lamp_is_red():
     # the biggest real lamp spot seen so far (699 px)
     assert phase_of(cv2.imread(str(STILL_FRAMES / "red_lamp_close.jpg"))) == "red"
+
+
+# hue 18, brightness 200: a wall lit by a warm room lamp, as measured
+LIT_WALL = (62, 145, 200)
+
+
+def test_part_of_lit_wall_is_ignored():
+    # only part of the wall in view: small enough to pass the size limit,
+    # but never as bright as a real lamp
+    frame = picture()
+    cv2.rectangle(frame, (580, 30), (639, 49), LIT_WALL, -1)
+    assert phase_of(frame) == "off"
+
+
+def test_yellow_rim_of_green_lamp_is_green():
+    assert phase_of(picture((GREEN_LAMP, 400, 300, 8), (YELLOW_LAMP, 409, 300, 2))) == "green"
+
+
+def test_red_lamp_away_from_green_still_wins():
+    assert phase_of(picture((GREEN_LAMP, 400, 300, 8), (RED_LAMP, 400, 250, 4))) == "red"
+
+
+def test_real_frame_green_lamp_with_yellow_rim_is_green():
+    # 2026-12-14: 12 yellowish pixels at the edge of the lit green lamp
+    assert phase_of(cv2.imread(str(STILL_FRAMES / "green_lamp_with_yellow_rim.jpg"))) == "green"

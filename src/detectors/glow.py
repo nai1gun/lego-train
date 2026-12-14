@@ -28,6 +28,14 @@ MAX_BLOB_PIXELS = 1500
 # brightest pixel is below this is ignored. Measured 2026-12-14: lit lamps
 # 201..255 (green at ~1 m is the lowest), sunlit orange wood 129..146.
 MIN_PEAK_BRIGHTNESS = 175
+# Red and yellow lamps always reach 255 (197 frames, four runs, 2026-12-14).
+# A wall lit by a warm room lamp peaks at 191..202, so it needs more for warm
+# spots. Green keeps the lower value: the green lamp at ~1 m peaks at 201.
+MIN_PEAK_BRIGHTNESS_WARM = 240
+# The rim of the green lamp can turn yellowish (hue 35). A warm spot this
+# close to the green spot (in pixels) is that rim, not a red or yellow lamp.
+# The light never shows red or yellow together with green.
+GREEN_RIM_PIXELS = 3
 
 # OpenCV hue goes from 0 to 179. Red sits at both ends of the scale.
 GREEN_HUE_MIN, GREEN_HUE_MAX = 40, 75   # measured: this lamp is 45..61; a cyan LED is 92+
@@ -41,11 +49,12 @@ YELLOW_MAX_RED_SHARE = 0.10  # a yellow lamp has almost no real-red pixels
 REGION = (0.0, 0.0, 1.0, 1.0)
 
 
-def largest_blob(mask: np.ndarray, brightness: np.ndarray = None):
+def largest_blob(mask: np.ndarray, brightness: np.ndarray = None,
+                 min_peak: int = MIN_PEAK_BRIGHTNESS):
     """Return (pixel_count, (x, y, w, h)) of the biggest connected spot in a mask.
 
     Spots bigger than MAX_BLOB_PIXELS are skipped. If brightness is given,
-    spots whose brightest pixel is below MIN_PEAK_BRIGHTNESS are skipped too.
+    spots whose brightest pixel is below min_peak are skipped too.
     """
     mask = mask.astype(bool)
     count, labels, stats, _centres = cv2.connectedComponentsWithStats(
@@ -59,12 +68,20 @@ def largest_blob(mask: np.ndarray, brightness: np.ndarray = None):
     if brightness is not None:
         peaks = np.zeros(count, dtype=np.uint8)
         np.maximum.at(peaks, labels[mask], brightness[mask])
-        areas[peaks < MIN_PEAK_BRIGHTNESS] = 0
+        areas[peaks < min_peak] = 0
     if areas.max() == 0:
         return 0, None
     biggest = int(np.argmax(areas))
     x, y, w, h, area = (int(value) for value in stats[biggest])
     return area, (x, y, w, h)
+
+
+def boxes_touch(a, b, gap: int) -> bool:
+    """True if boxes (x, y, w, h) overlap or are at most gap pixels apart."""
+    ax, ay, aw, ah = a
+    bx, by, bw, bh = b
+    return (bx <= ax + aw + gap and ax <= bx + bw + gap
+            and by <= ay + ah + gap and ay <= by + bh + gap)
 
 
 class GlowTrafficLightDetector(BaseTrafficLightDetector):
@@ -83,9 +100,11 @@ class GlowTrafficLightDetector(BaseTrafficLightDetector):
         warm_mask = glowing & ((hue <= WARM_HUE_LOW_MAX) | (hue >= WARM_HUE_HIGH_MIN))
 
         green_pixels, green_box = largest_blob(green_mask, brightness)
-        warm_pixels, warm_box = largest_blob(warm_mask, brightness)
+        warm_pixels, warm_box = largest_blob(warm_mask, brightness, MIN_PEAK_BRIGHTNESS_WARM)
         green_lit = green_pixels >= MIN_BLOB_PIXELS
         warm_lit = warm_pixels >= MIN_BLOB_PIXELS
+        if green_lit and warm_lit and boxes_touch(green_box, warm_box, GREEN_RIM_PIXELS):
+            warm_lit = False            # the green lamp's own yellowish rim
 
         red_lit = yellow_lit = False
         if warm_lit:
