@@ -201,6 +201,14 @@ Then on the Pi, hub on, train on the track:
 
 Put the two powers into the constants at the top of `src/traffic_light_train.py`.
 
+Result (2026-12-14, done): the lowest power that starts the train is 35, but
+only on the straight parts; on the curve 35 does not start it and 40 does.
+`START_POWER = 40`, `CRUISE_POWER = 60`, positive power drives forward. So on
+the curve the real minimum is between 36 and 40, leaving at most 4 of margin:
+if the train ever stays stuck on the curve after a red light, set
+`START_POWER = 45`. Longest roll after `stop` at cruise power: 15 cm (five
+tries). That is far shorter than the ~150 cm detection range from Task 2.
+
 ### Task 5: test ladder with the real train (people)
 
 Go up one step only when the step before works 5 times in a row. Add
