@@ -249,6 +249,15 @@ ignores a warm spot within `GREEN_RIM_PIXELS = 3` of the green spot. Only
 every 10th frame was saved, so run the next drive with `--save-all` and check
 the report shows no yellow blips.
 
+Checked with `--save-all` (`logs/run_20261214_163730`, every frame saved):
+start on green, stop on red, start on green again; no yellow at all and
+"Flicker blocks: 0", also past the lit wall. Short green spots while driving
+were the real light seen from across the track or held by hand, plus an
+aquarium at the top right of the picture (hue 46-47, saturation ~134, peak
+191-201; the green lamp is hue 60, saturation ~250, peak 255). Green only
+matters while the train is stopped, and it stops only in front of the light,
+so the aquarium does no harm here.
+
 ### Task 6: tidy up (optional)
 
 Prompt:
