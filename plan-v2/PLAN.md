@@ -169,6 +169,16 @@ Done when: each lamp phase is one long block, "Flicker blocks: 0", and the
 dark light shows as `off`. If not, open the saved frames of that run, find
 what glows, and use the table in section 6. Change one number, run again.
 
+Result (2026-12-14, done after one fix): the first daylight run showed no
+green and `yellow` while the light was dark. A sunlit orange wooden leg at the
+right edge of the picture made a 7-24 px warm spot in every frame, and the
+"red or yellow beats green" rule let it hide the green lamp. Raising
+`MIN_BRIGHTNESS` would have removed it but shrank green at 1 m to 5-8 px, so
+`glow.py` now ignores a spot whose brightest pixel is below
+`MIN_PEAK_BRIGHTNESS = 175` (sunlit wood peaked at 146, lit lamps at 201-255).
+Second run (`logs/run_20261214_152550` on the Pi): every phase one block, dark
+light `off`, 0 flicker, MOVING 0.53 s after green, STOPPED 0.17 s after yellow.
+
 ### Task 4: motor numbers (a job for Lev)
 
 Prompt:
@@ -236,7 +246,7 @@ Do not guess. Run `scripts/run_report.py` on that run and look at its frames.
 | What the report shows | Likely cause | What to change |
 |---|---|---|
 | Lamp is lit but the report says `off`, or the spot is under 8 px | Too far, or exposure too short | `ANALOGUE_GAIN = 4.0` in `src/camera.py`, or bring the light closer. At 2 ms and gain 1 the green lamp was lost at 1 m. |
-| Phases appear while the light is dark | Something else glows: sunlit red or green bricks, a screen, another LED | Look at the saved frame. Halve `EXPOSURE_US`, or set `REGION` in `src/detectors/glow.py` to the part of the picture where the light can be. |
+| Phases appear while the light is dark | Something else glows: sunlit red or green bricks, a screen, another LED | Look at the saved frame and measure the brightest pixel of that spot. If it is clearly below the lamps, raise `MIN_PEAK_BRIGHTNESS` in `src/detectors/glow.py` (keep it under 201, the green lamp at 1 m). Otherwise halve `EXPOSURE_US`, or set `REGION` to the part of the picture where the light can be. |
 | `green` while a blue or cyan hub LED is in view | Hue too close | `GREEN_HUE_MAX` is 75; this lamp measured 45 to 61, a cyan LED 92. Lower it to 70. |
 | Many short blocks ("flicker") | Spot size close to the 5 px limit | Same as the first row. |
 | `[BLE] NOT CONNECTED` | Hub off, battery, or out of range | Hub first, code second. |

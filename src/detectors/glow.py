@@ -20,6 +20,10 @@ from .base import BaseTrafficLightDetector, DetectionResult
 MIN_SATURATION = 120    # 0-255: how strongly coloured a pixel must be
 MIN_BRIGHTNESS = 120    # 0-255: how bright a pixel must be
 MIN_BLOB_PIXELS = 5     # a spot smaller than this is ignored (too far away, or noise)
+# A lit lamp has a very bright centre; a sunlit surface does not. A spot whose
+# brightest pixel is below this is ignored. Measured 2026-12-14: lit lamps
+# 201..255 (green at ~1 m is the lowest), sunlit orange wood 129..146.
+MIN_PEAK_BRIGHTNESS = 175
 
 # OpenCV hue goes from 0 to 179. Red sits at both ends of the scale.
 GREEN_HUE_MIN, GREEN_HUE_MAX = 40, 75   # measured: this lamp is 45..61; a cyan LED is 92+
@@ -33,14 +37,27 @@ YELLOW_MAX_RED_SHARE = 0.10  # a yellow lamp has almost no real-red pixels
 REGION = (0.0, 0.0, 1.0, 1.0)
 
 
-def largest_blob(mask: np.ndarray):
-    """Return (pixel_count, (x, y, w, h)) of the biggest connected spot in a mask."""
-    count, _labels, stats, _centres = cv2.connectedComponentsWithStats(
+def largest_blob(mask: np.ndarray, brightness: np.ndarray = None):
+    """Return (pixel_count, (x, y, w, h)) of the biggest connected spot in a mask.
+
+    If brightness is given, spots whose brightest pixel is below
+    MIN_PEAK_BRIGHTNESS are skipped.
+    """
+    mask = mask.astype(bool)
+    count, labels, stats, _centres = cv2.connectedComponentsWithStats(
         mask.astype(np.uint8), connectivity=8
     )
     if count <= 1:                      # label 0 is the background
         return 0, None
-    biggest = 1 + int(np.argmax(stats[1:, cv2.CC_STAT_AREA]))
+    areas = stats[:, cv2.CC_STAT_AREA].copy()
+    areas[0] = 0
+    if brightness is not None:
+        peaks = np.zeros(count, dtype=np.uint8)
+        np.maximum.at(peaks, labels[mask], brightness[mask])
+        areas[peaks < MIN_PEAK_BRIGHTNESS] = 0
+    if areas.max() == 0:
+        return 0, None
+    biggest = int(np.argmax(areas))
     x, y, w, h, area = (int(value) for value in stats[biggest])
     return area, (x, y, w, h)
 
@@ -60,8 +77,8 @@ class GlowTrafficLightDetector(BaseTrafficLightDetector):
         green_mask = glowing & (hue >= GREEN_HUE_MIN) & (hue <= GREEN_HUE_MAX)
         warm_mask = glowing & ((hue <= WARM_HUE_LOW_MAX) | (hue >= WARM_HUE_HIGH_MIN))
 
-        green_pixels, green_box = largest_blob(green_mask)
-        warm_pixels, warm_box = largest_blob(warm_mask)
+        green_pixels, green_box = largest_blob(green_mask, brightness)
+        warm_pixels, warm_box = largest_blob(warm_mask, brightness)
         green_lit = green_pixels >= MIN_BLOB_PIXELS
         warm_lit = warm_pixels >= MIN_BLOB_PIXELS
 
